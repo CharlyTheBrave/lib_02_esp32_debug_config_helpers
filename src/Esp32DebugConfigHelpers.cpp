@@ -1,0 +1,177 @@
+#include "Esp32DebugConfigHelpers.h"
+
+#include <esp_heap_caps.h>
+#include <esp_timer.h>
+#include <esp_system.h>   // esp_reset_reason()
+
+// ===================== Debug state =====================
+
+int serialDebugOutput = 0;
+int freeHeapLow = INT32_MAX;
+long long int freeHeapLowTimeStamp = 0;
+const char* lastFunctionCalled = nullptr;
+
+// ===================== Debug output =====================
+
+void db(const char* msg) {
+  if (!serialDebugOutput) return;
+  Serial.println();
+  Serial.print("      ");
+  Serial.print(msg);
+}
+
+void db(const char* label, const char* value) {
+  if (!serialDebugOutput) return;
+  Serial.println();
+  Serial.print("      ");
+  Serial.print(label);
+  Serial.print(value);
+}
+
+void db(const char* label, int value) {
+  if (!serialDebugOutput) return;
+  Serial.println();
+  Serial.printf("      %s%d", label, value);
+}
+
+void db(const char* label, float value, int decimals) {
+  if (!serialDebugOutput) return;
+  Serial.println();
+  Serial.print("      ");
+  Serial.print(label);
+  Serial.print(value, decimals);
+}
+
+void db(const char* label, const String& value) {
+  if (!serialDebugOutput) return;
+  Serial.println();
+  Serial.print("      ");
+  Serial.print(label);
+  Serial.print(value);
+}
+
+void dbf(const char* functionName) {
+  uint32_t freeHeap = heap_caps_get_free_size(MALLOC_CAP_8BIT);
+
+  if ((int)freeHeap < freeHeapLow) {
+    freeHeapLow = (int)freeHeap;
+    freeHeapLowTimeStamp = esp_timer_get_time();
+  }
+
+  if (!serialDebugOutput) return;
+
+  if (lastFunctionCalled && strcmp(lastFunctionCalled, functionName) == 0) { Serial.print("."); return; }
+
+  Serial.println();
+  Serial.printf(
+    "-> %s | us=%lld | free=%u | low=%d | min=%u | largest=%u",
+    functionName,
+    esp_timer_get_time(),
+    freeHeap,
+    freeHeapLow,
+    heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT),
+    heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)
+  );
+
+  lastFunctionCalled = functionName;
+}
+
+// ===================== System info =====================
+
+const char* resetReasonStr() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:   return "power-on";
+    case ESP_RST_EXT:       return "external reset pin";
+    case ESP_RST_SW:        return "software reset (esp_restart)";
+    case ESP_RST_PANIC:     return "panic/exception";
+    case ESP_RST_INT_WDT:   return "interrupt watchdog";
+    case ESP_RST_TASK_WDT:  return "task watchdog (loop() stalled)";
+    case ESP_RST_WDT:       return "other watchdog";
+    case ESP_RST_DEEPSLEEP: return "deep sleep wake";
+    case ESP_RST_BROWNOUT:  return "brownout (power supply dip)";
+    case ESP_RST_SDIO:      return "SDIO";
+    default:                return "unknown";
+  }
+}
+
+// ===================== Filesystem =====================
+
+void listDir(fs::FS& fs, const char* dirname, uint8_t levels) {
+  dbf(__func__);
+  if (!serialDebugOutput) return;
+  Serial.printf("\r\nListing directory: %s", dirname);
+
+  fs::File root = fs.open(dirname);
+  if (!root) {
+    db("FS: failed to open directory");
+    return;
+  }
+  if (!root.isDirectory()) {
+    db("FS: not a directory");
+    return;
+  }
+
+  fs::File file = root.openNextFile();
+  while (file) {
+    if (file.isDirectory()) {
+      db("  DIR : ", file.name());
+      if (levels) { listDir(fs, file.path(), levels - 1); }
+    } else {
+      db("  FILE: ", String(file.name()) + "\tSIZE: " + String(file.size()));
+    }
+    file = root.openNextFile();
+  }
+}
+
+// ===================== JSON configuration =====================
+
+bool saveConfig(fs::FS& fs, const JsonDocument& doc, const char* path) {
+  dbf(__func__);
+
+  File file = fs.open(path, FILE_WRITE);
+  if (!file) {
+    db("Failed to open file for writing: ", path);
+    return false;
+  }
+  bool ok = serializeJson(doc, file) > 0;
+  file.close();
+  db(ok ? "Configuration saved successfully" : "Failed to write JSON to file");
+  return ok;
+}
+
+bool loadConfig(fs::FS& fs, JsonDocument& doc, const char* defaultJson, bool readFile, const char* path) {
+  dbf(__func__);
+
+  deserializeJson(doc, defaultJson);   // always start with the defaults
+
+  if (!readFile) {
+    db("Config load disabled - default config is used.");
+    return false;
+  }
+
+  File file = fs.open(path, FILE_READ);
+  if (!file) {
+    db("Failed to open file for reading - using default config: ", path);
+    return false;
+  }
+
+  JsonDocument userDoc;
+  DeserializationError error = deserializeJson(userDoc, file);
+  file.close();
+  if (error) {
+    db("Failed to read JSON file: ", error.c_str());
+    return false;
+  }
+
+  for (JsonPair kv : userDoc.as<JsonObject>()) {
+    doc[kv.key()] = kv.value();   // overwrite defaults
+  }
+
+  db("Configuration loaded successfully, merged with default config");
+  if (serialDebugOutput) {
+    Serial.println("\n---- JSON Configuration Dump ----");
+    serializeJsonPretty(doc, Serial);
+    Serial.println("\n---------------------------------");
+  }
+  return true;
+}
