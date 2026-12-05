@@ -12,8 +12,10 @@ Small helpers for ESP32 projects using the Arduino framework:
 
 ```ini
 lib_deps =
-  https://github.com/CharlyTheBrave/lib_02_esp32_debug_config_helpers.git#v0.1.0
+  https://github.com/CharlyTheBrave/lib_02_esp32_debug_config_helpers.git#v0.1.1
 ```
+
+Works with Arduino-ESP32 2.0.x (ESP-IDF 4.4) and 3.x (ESP-IDF 5.x).
 
 ## Usage
 

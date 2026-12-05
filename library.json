@@ -1,6 +1,6 @@
 {
   "name": "Esp32DebugConfigHelpers",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Lightweight serial debug output, heap low-watermark tracking, reset reason, directory listing and JSON config save/load with defaults for ESP32 Arduino projects.",
   "keywords": "esp32, debug, config, json, littlefs, heap",
   "authors": [

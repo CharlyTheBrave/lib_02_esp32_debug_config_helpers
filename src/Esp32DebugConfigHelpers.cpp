@@ -3,6 +3,8 @@
 #include <esp_heap_caps.h>
 #include <esp_timer.h>
 #include <esp_system.h>   // esp_reset_reason()
+#include <esp_idf_version.h>
+#include <inttypes.h>     // PRIu32
 
 // ===================== Debug state =====================
 
@@ -63,14 +65,15 @@ void dbf(const char* functionName) {
   if (lastFunctionCalled && strcmp(lastFunctionCalled, functionName) == 0) { Serial.print("."); return; }
 
   Serial.println();
+  // PRIu32 for uint32_t: it is unsigned int up to ESP-IDF 4.x but unsigned long from ESP-IDF 5.x
   Serial.printf(
-    "-> %s | us=%lld | free=%u | low=%d | min=%u | largest=%u",
+    "-> %s | us=%lld | free=%" PRIu32 " | low=%d | min=%u | largest=%u",
     functionName,
-    esp_timer_get_time(),
+    (long long)esp_timer_get_time(),
     freeHeap,
     freeHeapLow,
-    heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT),
-    heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)
+    (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT),
+    (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)
   );
 
   lastFunctionCalled = functionName;
@@ -90,6 +93,13 @@ const char* resetReasonStr() {
     case ESP_RST_DEEPSLEEP: return "deep sleep wake";
     case ESP_RST_BROWNOUT:  return "brownout (power supply dip)";
     case ESP_RST_SDIO:      return "SDIO";
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 3, 0)   // added in ESP-IDF 5.x (Arduino-ESP32 3.x)
+    case ESP_RST_USB:        return "USB peripheral";
+    case ESP_RST_JTAG:       return "JTAG";
+    case ESP_RST_EFUSE:      return "efuse error";
+    case ESP_RST_PWR_GLITCH: return "power glitch";
+    case ESP_RST_CPU_LOCKUP: return "CPU lockup (double exception)";
+#endif
     default:                return "unknown";
   }
 }
