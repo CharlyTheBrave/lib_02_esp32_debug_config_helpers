@@ -3,7 +3,22 @@
 Small helpers for ESP32 projects using the Arduino framework:
 
 - **`db(...)`**: serial debug output that you can switch on and off at runtime with `serialDebugOutput`. It does not allocate heap.
-- **`dbf(__func__)`**: prints the function name, a timestamp and heap statistics. If the same function is called again, it prints only a dot. It also tracks the free-heap low watermark, even when debug output is off.
+- **`dbf(__func__)`**: prints the function name, a timestamp, heap statistics and the stack high-water mark of the calling task. If the same function is called again, it prints only a dot. It also tracks the free-heap low watermark and the function where it occurred, even when debug output is off.
+
+  Output format:
+
+  ```
+  -> loadConfig | us=16451527 | free=153180 | low=153148 | min=149668 | largest=110580 | loopTask stack=5124
+  ```
+
+  | Field | Meaning |
+  |---|---|
+  | `us` | `esp_timer_get_time()`, µs since boot |
+  | `free` | current free heap (8-bit capable), bytes |
+  | `low` | lowest `free` seen by `dbf()` (`freeHeapLow`) |
+  | `min` | lowest free heap since boot as tracked by ESP-IDF (also catches dips between `dbf()` calls) |
+  | `largest` | largest free contiguous heap block, bytes |
+  | `<task> stack` | name of the calling FreeRTOS task and its minimum free stack since it started, bytes |
 - **`resetReasonStr()`**: returns `esp_reset_reason()` as readable text.
 - **`listDir(fs, "/", levels)`**: lists a directory on LittleFS, SPIFFS or SD to Serial.
 - **`loadConfig()` / `saveConfig()`**: save and load a JSON configuration ([ArduinoJson](https://arduinojson.org) 7). Defaults are loaded first and then overwritten by the stored file. A firmware update can therefore add new keys and their defaults without migrating the saved file.
@@ -12,7 +27,7 @@ Small helpers for ESP32 projects using the Arduino framework:
 
 ```ini
 lib_deps =
-  https://github.com/CharlyTheBrave/lib_02_esp32_debug_config_helpers.git#v0.1.1
+  https://github.com/CharlyTheBrave/lib_02_esp32_debug_config_helpers.git#v0.1.2
 ```
 
 Works with Arduino-ESP32 2.0.x (ESP-IDF 4.4) and 3.x (ESP-IDF 5.x).
@@ -52,6 +67,7 @@ The library defines these variables. Your project can read them and set `serialD
 | `int serialDebugOutput` | 0 = no output; any other value = debug output to Serial |
 | `int freeHeapLow` | lowest free heap in bytes seen by `dbf()` |
 | `long long freeHeapLowTimeStamp` | `esp_timer_get_time()` value, in µs, when `freeHeapLow` was last lowered |
+| `const char* freeHeapLowFunction` | function name passed to `dbf()` when `freeHeapLow` was last lowered (`""` until the first call) |
 | `const char* lastFunctionCalled` | name of the last function printed by `dbf()` |
 
 ## License

@@ -19,6 +19,7 @@
 extern int serialDebugOutput;              // 0 = no debug output, != 0 = debug output to Serial
 extern int freeHeapLow;                    // free heap low watermark in bytes (updated by dbf())
 extern long long int freeHeapLowTimeStamp; // esp_timer_get_time() in us when freeHeapLow was last lowered
+extern const char* freeHeapLowFunction;    // function name passed to dbf() when freeHeapLow was last lowered
 extern const char* lastFunctionCalled;     // last function name printed by dbf()
 
 // ===================== Debug output =====================
@@ -31,9 +32,10 @@ void db(const char* label, float value, int decimals = 2);   // label + float
 void db(const char* label, const String& value);             // label + existing String (no copy)
 
 /**
- * @brief Print the name of the called function with timestamp and heap statistics.
- * Repeated calls of the same function print only a dot. Always updates freeHeapLow,
- * even if debug output is off. Typical use: dbf(__func__);
+ * @brief Print the name of the called function with timestamp, heap statistics and the stack
+ * high-water mark of the calling task (task name + minimum free stack in bytes seen so far).
+ * Repeated calls of the same function print only a dot. Always updates freeHeapLow and
+ * freeHeapLowFunction, even if debug output is off. Typical use: dbf(__func__);
  */
 void dbf(const char* functionName);
 

@@ -5,12 +5,15 @@
 #include <esp_system.h>   // esp_reset_reason()
 #include <esp_idf_version.h>
 #include <inttypes.h>     // PRIu32
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h> // uxTaskGetStackHighWaterMark(), pcTaskGetName()
 
 // ===================== Debug state =====================
 
 int serialDebugOutput = 0;
 int freeHeapLow = INT32_MAX;
 long long int freeHeapLowTimeStamp = 0;
+const char* freeHeapLowFunction = "";
 const char* lastFunctionCalled = nullptr;
 
 // ===================== Debug output =====================
@@ -58,6 +61,7 @@ void dbf(const char* functionName) {
   if ((int)freeHeap < freeHeapLow) {
     freeHeapLow = (int)freeHeap;
     freeHeapLowTimeStamp = esp_timer_get_time();
+    freeHeapLowFunction = functionName;   // callers pass __func__ / literals: static storage
   }
 
   if (!serialDebugOutput) return;
@@ -65,15 +69,19 @@ void dbf(const char* functionName) {
   if (lastFunctionCalled && strcmp(lastFunctionCalled, functionName) == 0) { Serial.print("."); return; }
 
   Serial.println();
-  // PRIu32 for uint32_t: it is unsigned int up to ESP-IDF 4.x but unsigned long from ESP-IDF 5.x
+  // PRIu32 for uint32_t: it is unsigned int up to ESP-IDF 4.x but unsigned long from ESP-IDF 5.x.
+  // On ESP-IDF, uxTaskGetStackHighWaterMark() returns bytes (StackType_t is uint8_t), i.e. the
+  // minimum free stack of the calling task since it started.
   Serial.printf(
-    "-> %s | us=%lld | free=%" PRIu32 " | low=%d | min=%u | largest=%u",
+    "-> %s | us=%lld | free=%" PRIu32 " | low=%d | min=%u | largest=%u | %s stack=%u",
     functionName,
     (long long)esp_timer_get_time(),
     freeHeap,
     freeHeapLow,
     (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT),
-    (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)
+    (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
+    pcTaskGetName(NULL),
+    (unsigned)uxTaskGetStackHighWaterMark(NULL)
   );
 
   lastFunctionCalled = functionName;
