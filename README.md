@@ -5,10 +5,12 @@ Small helpers for ESP32 projects using the Arduino framework:
 - **`db(...)`**: serial debug output that you can switch on and off at runtime with `serialDebugOutput`. It does not allocate heap.
 - **`dbf(__func__)`**: prints the function name, a timestamp, heap statistics and the stack high-water mark of the calling task. If the same function is called again, it prints only a dot. It also tracks the free-heap low watermark and the function where it occurred, even when debug output is off.
 
-  Output format:
+  Output format (fixed column widths, so consecutive lines line up; function names longer than 40
+  characters are not truncated and only shift the rest of their line):
 
   ```
-  -> loadConfig | us=16451527 | free=153180 | low=153148 | min=149668 | largest=110580 | loopTask stack=5124
+  -> loadConfig                               | us=    16451527 | free=153180 | low=153148 | min=149668 | largest=110580 | loopTask   stack= 5124
+  -> scanI2CDevices                           | us=    16529871 | free=149560 | low=149560 | min=142996 | largest=110580 | loopTask   stack= 5040
   ```
 
   | Field | Meaning |
@@ -27,7 +29,7 @@ Small helpers for ESP32 projects using the Arduino framework:
 
 ```ini
 lib_deps =
-  https://github.com/CharlyTheBrave/lib_02_esp32_debug_config_helpers.git#v0.1.2
+  https://github.com/CharlyTheBrave/lib_02_esp32_debug_config_helpers.git#v0.1.3
 ```
 
 Works with Arduino-ESP32 2.0.x (ESP-IDF 4.4) and 3.x (ESP-IDF 5.x).

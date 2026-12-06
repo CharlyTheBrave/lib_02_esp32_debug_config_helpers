@@ -72,8 +72,10 @@ void dbf(const char* functionName) {
   // PRIu32 for uint32_t: it is unsigned int up to ESP-IDF 4.x but unsigned long from ESP-IDF 5.x.
   // On ESP-IDF, uxTaskGetStackHighWaterMark() returns bytes (StackType_t is uint8_t), i.e. the
   // minimum free stack of the calling task since it started.
+  // Fixed column widths so consecutive lines line up; longer function names are not truncated,
+  // they only shift the rest of that one line.
   Serial.printf(
-    "-> %s | us=%lld | free=%" PRIu32 " | low=%d | min=%u | largest=%u | %s stack=%u",
+    "-> %-40s | us=%12lld | free=%6" PRIu32 " | low=%6d | min=%6u | largest=%6u | %-10s stack=%5u",
     functionName,
     (long long)esp_timer_get_time(),
     freeHeap,
